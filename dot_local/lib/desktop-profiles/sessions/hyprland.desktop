@@ -1,5 +1,5 @@
 [Desktop Entry]
-Name=Hyprland
+Name=II · Hyprland
 Comment=An intelligent dynamic tiling Wayland compositor
 Exec=/home/night/.local/bin/desktop-profile run --wallpaper-backend skwd-wall hyprland-ii
 Type=Application

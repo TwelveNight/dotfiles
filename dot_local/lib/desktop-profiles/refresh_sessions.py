@@ -12,6 +12,13 @@ COMMANDS = {
 }
 
 
+NAMES = {
+    'niri.desktop': 'iNiR · Niri',
+    'hyprland.desktop': 'II · Hyprland',
+    'hyprland-uwsm.desktop': 'II · Hyprland (UWSM)',
+}
+
+
 def refresh(directory):
     for name, command in COMMANDS.items():
         path = directory / name
@@ -20,9 +27,14 @@ def refresh(directory):
         if not path.is_file():
             continue
         original = path.read_text()
-        if sum(line.startswith('Exec=') for line in original.splitlines()) != 1:
+        if any(sum(line.startswith(key + '=') for line in original.splitlines()) != 1
+               for key in ('Exec', 'Name')):
             raise ValueError(f'Unexpected session entry layout: {name}')
-        updated = ''.join('Exec=' + command + '\n' if line.startswith('Exec=') else line for line in original.splitlines(keepends=True))
+        # Localized names take precedence over Name in the login menu too.
+        updated = ''.join('Exec=' + command + '\n' if line.startswith('Exec=') else
+                          line.split('=', 1)[0] + '=' + NAMES[name] + '\n'
+                          if line.startswith(('Name=', 'Name[')) else line
+                          for line in original.splitlines(keepends=True))
         if updated == original:
             continue
         fd, filename = tempfile.mkstemp(prefix='.desktop-profile-', dir=directory)
