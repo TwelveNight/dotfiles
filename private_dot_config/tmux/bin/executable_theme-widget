@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Render Tokyo Night widgets with tmux's client-aware semantic colours."""
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+# Only replace style colour values; repository names and widget text stay intact.
+colours = {
+    "brightwhite": "themewhite",
+    "#fafafa": "themewhite",
+    "#c0caf5": "themewhite",
+    "#a9b1d6": "themelightgrey",
+    "#414868": "themelightgrey",
+    "#565f89": "themelightgrey",
+    "#464646": "themelightgrey",
+    "#15161e": "themeblack",
+    "#1f2335": "themeblack",
+    "#24283b": "themedarkgrey",
+    "#7aa2f7": "themeblue",
+    "#e0af68": "themeyellow",
+    "#d29922": "themeyellow",
+    "#73daca": "themecyan",
+    "#f7768e": "themered",
+    "#ff9e64": "themeyellow",
+    "#fc6d26": "themeyellow",
+    "#bb9af7": "thememagenta",
+    "#3fb950": "themegreen",
+}
+root = Path.home() / ".config/tmux/plugins/tokyo-night-tmux/src"
+if len(sys.argv) < 2 or sys.argv[1] not in {
+    "music-tmux-statusbar.sh", "git-status.sh", "wb-git-status.sh"
+}:
+    sys.exit("Expected a supported Tokyo Night widget")
+with subprocess.Popen(
+    [str(root / sys.argv[1]), *sys.argv[2:]],
+    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+) as child:
+    for line in child.stdout:
+        print(re.sub(
+            r"#\[[^\]\r\n]*\]",
+            lambda style: re.sub(
+                r"((?:fg|bg)=)(#[0-9a-fA-F]{6}|brightwhite)",
+                lambda match: match[1] + colours.get(match[2].lower(), match[2]),
+                style[0],
+            ),
+            line,
+        ), end="", flush=True)
+    returncode = child.wait()
+sys.exit(returncode)
