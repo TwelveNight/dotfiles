@@ -21,9 +21,9 @@ from session_runtime import prepare_session
 from fcitx_theme import DEFAULT as FCITX_DEFAULT, render as render_fcitx, select_theme, reload_classicui, verify_contract
 
 
-SKWD_PROFILES = {"inir", "nyxuri", "hyprland-ii"}
+SKWD_PROFILES = {"inir", "nyxuri", "hyprland-ii", "umbriel"}
 WALLPAPER_UNITS = ("ii-skwd-wall-theme.service", "skwd-walld.service")
-THEME_PROFILES = {"inir", "nyxuri", "hyprland-ii", "sekaipop", "vitreus", "vitreus-wm", "dms-niri", "vitreus-niri"}
+THEME_PROFILES = {"inir", "nyxuri", "hyprland-ii", "sekaipop", "vitreus", "vitreus-wm", "dms-niri", "vitreus-niri", "umbriel"}
 EDITOR_KEYS = ("workbench.colorTheme", "workbench.preferredDarkColorTheme",
                "workbench.preferredLightColorTheme", "window.autoDetectColorScheme",
                "workbench.colorCustomizations", "editor.tokenColorCustomizations",
@@ -150,7 +150,7 @@ def theme_writer_pids(proc, profile):
                 continue
             pid = int(directory.name)
             comm = (directory / "comm").read_text().strip()
-            if comm in ("niri", "Hyprland", "pleamar-wm"):
+            if comm in ("niri", "Hyprland", "pleamar-wm", "umbriel"):
                 raise ValueError("A compositor is still running; defer theme recovery until logout")
             status = (directory / "status").read_text()
             parent = int(re.search(r"^PPid:\s+(\d+)", status, re.M)[1])
@@ -369,7 +369,7 @@ class ThemeSession:
             units = [*WALLPAPER_UNITS,
                      {"vitreus": "vitreus-shell.service", "vitreus-wm": "vitreus-shell.service", "vitreus-niri": "vitreus-shell.service", "sekaipop": "sekaipop-shell.service", "inir": "inir.service",
                       "nyxuri": "nyxuri-shell.service", "hyprland-ii": "hyprland-session.target",
-                      "dms-niri": "dms.service"}[self.profile]]
+                      "dms-niri": "dms.service", "umbriel": "umbriel-shell.service"}[self.profile]]
             result = subprocess.run(["systemctl", "--user", "stop", *units], check=False, timeout=30)
             if result.returncode not in (0, 5):
                 raise ValueError("Cannot stop desktop theme writers; theme journal retained")
@@ -567,7 +567,7 @@ class Profiles:
         profile = self.profile(name)
         result = {}
         for app in profile["links"]:
-            if app not in ("niri", "hypr", "noctalia", "kitty-nyxuri"):
+            if app not in ("niri", "hypr", "noctalia", "kitty-nyxuri", "umbriel"):
                 raise ValueError(f"Unsupported configuration entry: {app}")
             target = self.root / name / app
             if target.is_symlink() or not target.is_dir():
@@ -577,6 +577,8 @@ class Profiles:
             result[self.config / app] = target
         main = self.root / name / profile["compositor"]
         entry = "config.kdl" if profile["compositor"] == "niri" else "hyprland.lua"
+        if profile["compositor"] == "umbriel":
+            entry = "config.toml"
         if profile["compositor"] == "pleamar":
             main = self.root / name / "theme/pleamar/wm"
             entry = "session.plm"
@@ -604,7 +606,7 @@ class Profiles:
                 if directory.stat().st_uid != os.getuid():
                     continue
                 comm = (directory / "comm").read_text().strip()
-                if comm in ("niri", "Hyprland", "pleamar-wm"):
+                if comm in ("niri", "Hyprland", "pleamar-wm", "umbriel"):
                     found.append((int(directory.name), comm))
             except (OSError, ValueError):
                 continue
@@ -676,7 +678,7 @@ class Profiles:
 
     def check_change(self, name):
         compositor = self.profile(name)["compositor"]
-        expected = {"niri": "niri", "hypr": "Hyprland", "pleamar": "pleamar-wm"}[compositor]
+        expected = {"niri": "niri", "hypr": "Hyprland", "pleamar": "pleamar-wm", "umbriel": "umbriel"}[compositor]
         changing = any(path.resolve() != target for path, target in self.links(name).items())
         if changing and any(comm == expected for _, comm in self.compositors()):
             raise ValueError(f"A {expected} session is running; log out before selecting a different {compositor} configuration")
@@ -692,6 +694,10 @@ class Profiles:
             env["DESKTOP_THEME_ROOT"] = str(self.root / name / "theme")
             if name == "sekaipop":
                 env["SEKAIPOP_THEME_CONFIG"] = env["DESKTOP_THEME_ROOT"]
+            if name == "umbriel":
+                env["NOCTALIA_CONFIG_HOME"] = str(self.config)
+                env["NOCTALIA_STATE_HOME"] = str(self.home / ".local/state/umbriel-desktop/noctalia")
+                env.pop("KITTY_CONFIG_DIRECTORY", None)
             try:
                 with ExitStack() as lifetime:
                     if not active:
@@ -730,7 +736,7 @@ class Profiles:
         with self.lock("transition", blocking=False):
             if self.compositors():
                 raise ValueError("A graphical session is still running for this user; log out before starting another desktop")
-            if name == "dms-niri":
+            if name in ("dms-niri", "umbriel"):
                 # Reject an unsafe source before selecting links or moving theme files.
                 self.verify_theme_contract(name)
             ThemeSession(self.home).recover()
@@ -743,6 +749,10 @@ class Profiles:
             if name == "nyxuri":
                 env["NOCTALIA_CONFIG_HOME"] = str(self.config)
                 env["NOCTALIA_STATE_HOME"] = str(self.home / ".local/state/nyxuri-desktop/noctalia")
+            elif name == "umbriel":
+                env["NOCTALIA_CONFIG_HOME"] = str(self.config)
+                env["NOCTALIA_STATE_HOME"] = str(self.home / ".local/state/umbriel-desktop/noctalia")
+                env.pop("KITTY_CONFIG_DIRECTORY", None)
             else:
                 for variable in ("NOCTALIA_CONFIG_HOME", "NOCTALIA_STATE_HOME", "KITTY_CONFIG_DIRECTORY"):
                     env.pop(variable, None)

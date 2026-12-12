@@ -16,6 +16,20 @@
 
 已运行的旧客户端无法事后加载此库；控制器会提示重新运行 win，而不假装切换成功。
 
+## 桌面启动进度通知
+
+应用启动器中的 Windows 入口调用 `WIN_NOTIFY=1 ~/.local/scripts/win`。
+普通命令行 `win` 仍只输出终端进度；需要系统通知时也可以手动设置 `WIN_NOTIFY=1`。
+
+同一条系统通知依次更新准备、启动或恢复虚拟机、等待 RDP、连接与重试、最终结果，避免每个阶段堆一条通知。
+默认每次等待 RDP 最多 180 秒，客户端窗口确认最多 45 秒，最多尝试 3 次；这些是超时上限，不是开机时长预测。
+窗口及快捷键控制确认就绪后才通知连接成功；不支持窗口检查的桌面只提示客户端已启动、窗口未验证。
+失败通知保留具体阶段、已用时间和适用的日志路径；身份验证、传输和 TLS 错误使用分类原因，不显示原始客户端日志或凭据。
+失败通知不自动过期。通知服务不可用时不阻止原有启动流程。
+
+桌面文件及 Windows 图标也由 chezmoi 管理，分别位于 `dot_local/share/applications/win.desktop` 和 `dot_local/share/icons/win-vm.svg`。
+只需撤回 desktop 文件中的 `WIN_NOTIFY=1` 即可关闭桌面启动通知，不影响虚拟机和 FreeRDP 参数。
+
 ## 文件归属
 
 - 启动器：`~/.local/scripts/win`，chezmoi 源为 `dot_local/scripts/executable_win`。

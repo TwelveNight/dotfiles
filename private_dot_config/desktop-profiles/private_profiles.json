@@ -85,5 +85,17 @@
       "{home}/.config/desktop-profiles/vitreus-niri/niri-session.py"
     ],
     "source": "/home/night/Template/github/hyprland-dots/Vitreus"
+  },
+  "umbriel": {
+    "compositor": "umbriel",
+    "links": [
+      "umbriel",
+      "noctalia"
+    ],
+    "start": [
+      "/usr/bin/python3",
+      "{home}/.local/libexec/desktop-umbriel/session.py"
+    ],
+    "source": "/home/night/Template/github/desktop-umbriel"
   }
 }

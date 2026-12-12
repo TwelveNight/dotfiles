@@ -1,4 +1,4 @@
-# 八套 Linux 桌面 profile
+# 九套 Linux 桌面 profile
 
 本页说明同一用户下的登录入口、配置隔离和维护边界。事实依据是已安装的
 `~/.config/desktop-profiles/profiles.json`、`~/.local/lib/desktop-profiles/desktop_profiles.py`、
@@ -6,7 +6,7 @@
 显示名、稳定 ID、合成器和上游产品名不是同一概念。以下采用统一显示名约定，
 不迁移 ID、实体路径或启动命令；尚未刷新过的登录项可能仍显示旧名。
 
-## Profile 清单（八项）
+## Profile 清单（九项）
 
 配置实体根目录为 `~/.config/desktop-profiles/`。表中的标准入口均位于 `~/.config/`，
 由管理器链接到已安装实体，不能直接链接到源码工作树。
@@ -21,8 +21,9 @@
 | Vitreus · pleamar-wm | `vitreus-wm` | `vitreus-wm/theme/pleamar/wm/`；`vitreus-wm/hypr/` → 隔离占位入口 `hypr` | `~/Template/github/hyprland-dots/Vitreus` | 同上；`vitreus-wm` 是更新别名 |
 | Vitreus · Niri | `vitreus-niri` | `vitreus-niri/niri/` → `niri` | `~/Template/github/hyprland-dots/Vitreus` | 同上；统一更新器不接受此 ID 作参数 |
 | Dux Shell · Niri | `dms-niri` | `dms-niri/niri/` → `niri` | `~/Template/github/desktop-dms` | 配置用 `install.py`；软件包单独维护，见下文 |
+| Umbriel (nyxuri) | `umbriel` | `umbriel/{umbriel,noctalia}/` → 对应两个入口 | `~/Template/github/desktop-umbriel` | 初装 `install.py`；后续按该项目验证记录定向更新，不在统一 updater 的 all 中 |
 
-**II · Hyprland (UWSM)** 是 `hyprland-ii` 的另一种启动模式，不是第九套 profile。
+**II · Hyprland (UWSM)** 是 `hyprland-ii` 的另一种启动模式，不是第十套 profile。
 原有 UWSM 入口将 `/usr/bin/uwsm start -e -D Hyprland /usr/bin/start-hyprland`
 作为 `desktop-profile run hyprland-ii -- …` 的命令，避免递归进入登录描述文件。
 
@@ -61,7 +62,7 @@ shell 安装目录也不因 compositor 标准链接切换而互相替换。
 
 ## 隔离边界：配置交接，不是安全沙箱
 
-八个 ID 均在 `THEME_PROFILES` 中。`ThemeSession.configure()` 为各自的
+九个 ID 均在 `THEME_PROFILES` 中。`ThemeSession.configure()` 为各自的
 `~/.config/desktop-profiles/ID/theme/` 建立受管理路径，首次从现有配置复制，
 登录期间临时接管标准入口，注销时先停止相应 shell/配色写入者再保存并恢复。
 这比“只隔离颜色”更广，也远不是整个用户环境隔离：
@@ -89,7 +90,7 @@ shell 安装目录也不因 compositor 标准链接切换而互相替换。
 GDM 外观是系统级设置，不等于各登录会话的主题。独立路径也不能替代真实锁屏认证。
 完整路径白名单以 `ThemeSession.configure()` 为准，不按目录名推断隔离范围。
 
-壁纸生命周期同样按 profile 管理：II/iNiR/Nyxuri 默认 `skwd-wall`，
+壁纸生命周期同样按 profile 管理：II/iNiR/Nyxuri/Umbriel 默认 `skwd-wall`，
 SekaiPop、三套 Vitreus 和 Dux 默认各自原生后端；不要把某套 shell 的服务复制给其他套。
 
 ## 来源与更新
@@ -114,7 +115,7 @@ SekaiPop、三套 Vitreus 和 Dux 默认各自原生后端；不要把某套 she
 
 ### 统一更新器的实际覆盖
 
-`desktop-update all` 按当前 `POLICY` 与注册表的交集选取来源，**不是遍历八个 ID**。
+`desktop-update all` 按当前 `POLICY` 与注册表的交集选取来源，**不是遍历九个 ID**。
 政策项只有 `inir`、`hyprland-ii`、`nyxuri`、`vitreus`；`vitreus-wm` 参数映射为
 `vitreus`，同一源码不重复合并和部署。当前 Vitreus 安装器的 `NAMES` 包含三套，
 因此这一来源会处理 Hyprland、pleamar-wm、Niri 三份 payload；但共享更新器
@@ -175,6 +176,21 @@ II、SekaiPop、Vitreus Hyprland 通过各自 `hypr/custom/shared.lua` 加载
 注册脚本维护。显示名修订需兼顾这些持久化来源，不能只手改系统文件；
 不要为改名改动稳定 ID、路径、Exec 或 DesktopNames，也不要沿用旧的固定条目数量。
 
+## Umbriel 独立入口
+
+登录菜单选择 **Umbriel (nyxuri)**，通过独立 session wrapper 进入
+`desktop-profile run umbriel`，再调用官方 `start-umbriel` / notify-ready unit。
+不要从活动桌面直接运行标准 Umbriel 入口；标准包另带的 `Umbriel` 菜单项不是此隔离入口。
+维护源码在 `~/Template/github/desktop-umbriel`，物理配置在本页表中的新 profile；
+Noctalia GUI 状态在 `~/.local/state/umbriel-desktop/noctalia/noctalia`，不共用 Nyxuri 状态。
+原生 scratchpad/layout 新键、未等价行为、软件来源和原生校验见该项目 README。
+
+共享管理器的 Umbriel 支持已分别更新 live 和 chezmoi 源，保留原来的 prepare_session 差异；
+没有替换其它桌面的 bootstrap bundle。不要用旧 bundle 强制覆盖共享管理器。
+初装脚本拒绝覆盖已有 profile；维护需验证后定向更新实体和对应源码。
+NVIDIA 渲染、AMD 内屏扫描输出使用每次登录按 PCI 解析的选择；原时钟控制器只扩展会话识别，
+AC/亮屏条件和电池/休眠复位不变。当前尚未做物理登录与无人值守远控验收。
+
 ## 回退与故障恢复
 
 先区分“源码合并回退”“安装 payload 回退”“会话主题恢复”，不要混用：
@@ -219,6 +235,7 @@ II、SekaiPop、Vitreus Hyprland 通过各自 `hypr/custom/shared.lua` 加载
 | Vitreus · Hyprland | 能走通用 Hyprland 输出/状态适配，但没有此 profile 的锁屏请求路由 |
 | Vitreus · Niri | 能识别 Niri，但没有此 profile 的锁屏请求/安全状态路由 |
 | Vitreus · pleamar-wm | 合成器不在该 backend 的识别范围，也没有对应锁屏适配 |
+| Umbriel | 尚未新增该 compositor 的 remote-panel 显示/锁屏适配，不宣称无人值守远控已就绪 |
 
 三套 Vitreus 的缺口是当前源码级限制，不是已观察到的客户端失败；补齐并验证断连锁屏、
 显示恢复前，不把它们当作已就绪的无人值守远控入口。其余五套有适配也仅说明通过此源码

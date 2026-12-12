@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Windows
+Name[zh_CN]=Windows 虚拟机
+Comment=Start the Windows virtual machine and connect using the existing win command
+Comment[zh_CN]=启动 Windows 虚拟机并使用现有 win 命令连接
+Exec=/usr/bin/env WIN_NOTIFY=1 /home/night/.local/scripts/win
+TryExec=/home/night/.local/scripts/win
+Icon=/home/night/.local/share/icons/win-vm.svg
+Terminal=false
+Categories=System;Emulator;
+Keywords=win;Windows;Windows 11;虚拟机;远程桌面;FreeRDP;RDP;
+StartupNotify=false

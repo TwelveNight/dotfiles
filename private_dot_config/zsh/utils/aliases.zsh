@@ -56,8 +56,7 @@ alias vv='vi'
 alias vvv='vim'
 alias vim='nvim'
 alias vi='neovide'
-alias v='lvim'
-alias lv='neovide-lunarvim'
+alias v='code --wait'
 
 
 # Changing "ls" to "lsd"

@@ -68,6 +68,72 @@ def reload_classicui():
 def verify_contract(profile, source):
     """Reject upstream layout/output changes before installing into a profile."""
     source = Path(source)
+    if profile == "umbriel":
+        # An optional independent overlay must never bypass the Fcitx policy.
+        gtk_policy = source / "noctalia/zz-gtk3.toml"
+        if gtk_policy.exists() or gtk_policy.is_symlink():
+            gtk = tomllib.loads(gtk_policy.read_text())
+            theme = gtk.get("theme")
+            templates = theme.get("templates") if isinstance(theme, dict) else None
+            users = templates.get("user") if isinstance(templates, dict) else None
+            if (gtk.keys() != {"theme"}
+                    or not isinstance(theme, dict) or theme.keys() != {"templates"}
+                    or not isinstance(templates, dict) or templates.keys() != {"user"}
+                    or not isinstance(users, dict)
+                    or users.keys() != {"umbriel_gtk3_light", "umbriel_gtk3_dark"}):
+                raise ValueError("Umbriel GTK3 overlay requires exactly the reviewed two-template schema")
+            root = Path("~/.config/desktop-profiles/umbriel").expanduser()
+            for index, mode in enumerate(("light", "dark"), 50):
+                entry = users[f"umbriel_gtk3_{mode}"]
+                fields = {"enabled", "index", "input_path", "output_path"}
+                if mode == "dark":
+                    fields |= {"hook_async", "post_hook"}
+                if (not isinstance(entry, dict) or entry.keys() != fields
+                        or entry.get("enabled") is not True
+                        or type(entry.get("index")) is not int or entry["index"] != index
+                        or not isinstance(entry.get("input_path"), str)
+                        or Path(entry["input_path"]).expanduser() != root / f"noctalia/templates/gtk3/{mode}.css"
+                        or not isinstance(entry.get("output_path"), str)
+                        or Path(entry["output_path"]).expanduser() != root / f"theme/data/themes/Umbriel-M3-{mode.title()}/gtk-3.0/gtk.css"
+                        or mode == "dark" and (entry.get("hook_async") is not False
+                            or entry.get("post_hook") != "python3 ~/.local/libexec/desktop-umbriel/gtk3.py {{ mode }}")):
+                    raise ValueError(f"Umbriel private GTK3 template contract changed: {mode}")
+        # Only the complete, audited profile-private Fcitx set may write themes.
+        policy = source / "noctalia/zz-isolation.toml"
+        values = tomllib.loads(policy.read_text())
+        hooks = values.get("hooks", {})
+        if not isinstance(hooks, dict) or any(hooks.values()):
+            raise ValueError("Umbriel global theme/wallpaper hooks must remain disabled")
+        theme = values.get("theme")
+        templates = theme.get("templates") if isinstance(theme, dict) else None
+        users = templates.get("user", {}) if isinstance(templates, dict) else None
+        if (not isinstance(templates, dict)
+                or templates.get("builtin_ids") != [] or templates.get("community_ids") != []
+                or not isinstance(users, dict)
+                or any(not isinstance(entry, dict)
+                       or entry.get("enabled") is not False and entry.get("enabled") is not True
+                       for entry in users.values())):
+            raise ValueError("Umbriel requires explicit disabled or private Fcitx template policy")
+        enabled = {key: entry for key, entry in users.items() if entry["enabled"] is True}
+        if not enabled:
+            return
+        expected = dict(zip(("umbriel_nyxmellow_theme", "umbriel_nyxmellow_panel",
+                             "umbriel_nyxmellow_highlight"), FILES))
+        if enabled.keys() != expected.keys():
+            raise ValueError("Umbriel requires the complete private Fcitx template set only")
+        root = Path("~/.config/desktop-profiles/umbriel").expanduser()
+        for index, (key, name) in enumerate(expected.items(), 8):
+            entry = enabled[key]
+            if (entry.keys() - {"enabled", "index", "input_path", "output_path", "post_hook"}
+                    or type(entry.get("index")) is not int or entry["index"] != index
+                    or not isinstance(entry.get("input_path"), str)
+                    or Path(entry["input_path"]).expanduser() != root / "noctalia/templates/fcitx5" / name
+                    or not isinstance(entry.get("output_path"), str)
+                    or Path(entry["output_path"]).expanduser() != root / "theme/data/fcitx5/nyxmellow" / name
+                    or (entry.get("post_hook") != " ".join(RELOAD) if name == "highlight.svg"
+                        else "post_hook" in entry)):
+                raise ValueError(f"Umbriel private Fcitx template contract changed: {key}")
+        return
     if profile == "dms-niri":
         # Initial DMS adoption keeps all global palette writers explicitly off.
         policy = source / "dms/config.d/00-isolation.json"
@@ -91,7 +157,7 @@ def verify_contract(profile, source):
         hook = source / "dots/.config/quickshell/ii/scripts/colors/applycolor.sh"
         templates = base / "templates/fcitx5"
     elif profile == "nyxuri":
-        templates = source / "units/fcitx5-rime/hooks/skin/templates"
+        templates = source / "plugins/fcitx5-rime/hooks/skin/templates"
         hook = source / "personal/install.py"
         policy = hook.read_text()
         required = ('noctalia/templates/fcitx5', '.local/share/fcitx5/themes/nyxmellow/',

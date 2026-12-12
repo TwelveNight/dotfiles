@@ -9,10 +9,31 @@
 # by Stephan Raabe (2023)
 # -----------------------------------------------------
 
+notification_id=0
+launch_started=$SECONDS
+notify_status() {
+    [[ ${WIN_NOTIFY:-0} == 1 ]] || return 0
+    command -v notify-send >/dev/null || return 0
+    local next_id
+    # Notification delivery must never block VM startup or become its failure.
+    next_id=$(timeout 2 notify-send --app-name win \
+        --icon "$HOME/.local/share/icons/win-vm.svg" --print-id \
+        --replace-id "$notification_id" --urgency "$1" --expire-time "$4" \
+        -- "$2" "$3" 2>/dev/null) || return 0
+    [[ $next_id =~ ^[0-9]+$ ]] && notification_id=$next_id
+    return 0
+}
+fail() {
+    printf 'win: %s\n' "$*" >&2
+    notify_status critical 'Windows：启动失败' "$*（已用 $((SECONDS - launch_started)) 秒）" 0
+    exit 1
+}
+notify_status normal 'Windows：正在准备启动' '正在检查虚拟机及远程桌面连接条件。' 0
+
 if [ -f ~/private/win11-credentials.sh ]; then
 	echo "Credential file exists. Using the file."
 	# shellcheck disable=SC1090,SC1091
-	source ~/private/win11-credentials.sh || exit 1
+	source ~/private/win11-credentials.sh || fail 'Cannot load Windows connection settings.'
 else
 	win11user="twelvenight"
 	win11pass="8848"
@@ -35,7 +56,6 @@ if [[ -z $client ]]; then
     fi
 fi
 
-fail() { printf 'win: %s\n' "$*" >&2; exit 1; }
 for setting in rdp_port rdp_timeout window_timeout attempts; do
     [[ ${!setting} =~ ^[1-9][0-9]*$ ]] || fail "$setting must be a positive integer."
 done
@@ -54,20 +74,25 @@ mkdir -p "$state_dir" || fail 'Cannot create the log directory.'
 exec 9>"$state_dir/launch.lock" || fail 'Cannot open the launch lock.'
 flock -n 9 || fail 'Another win launch is still waiting; let it finish first.'
 
-state=$(LC_ALL=C virsh --connect qemu:///system domstate "$vm_name") || fail 'Cannot read virtual machine state.'
+state=$(LC_ALL=C virsh --connect qemu:///system domstate "$vm_name" 2>&1) || fail "Cannot read virtual machine state: ${state:0:400}"
 case $state in
     running|blocked) printf 'Virtual machine is running.\n' ;;
     'shut off')
         printf 'Starting Windows virtual machine...\n'
-        virsh --connect qemu:///system start "$vm_name" || fail 'Virtual machine start failed.' ;;
+        notify_status normal 'Windows：正在启动虚拟机' "启动后将等待 RDP，最多 ${rdp_timeout} 秒；不是固定倒计时。" 0
+        vm_result=$(virsh --connect qemu:///system start "$vm_name" 2>&1) || fail "Virtual machine start failed: ${vm_result:0:400}"
+        printf '%s\n' "$vm_result" ;;
     paused)
-        virsh --connect qemu:///system resume "$vm_name" || fail 'Virtual machine resume failed.' ;;
+        notify_status normal 'Windows：正在恢复虚拟机' "恢复后将等待 RDP，最多 ${rdp_timeout} 秒。" 0
+        vm_result=$(virsh --connect qemu:///system resume "$vm_name" 2>&1) || fail "Virtual machine resume failed: ${vm_result:0:400}"
+        printf '%s\n' "$vm_result" ;;
     *) fail "Virtual machine state is '$state'; wait for it to finish its transition." ;;
 esac
 
 wait_for_rdp() {
-    local deadline=$((SECONDS + rdp_timeout))
     printf 'Waiting up to %ss for Windows RDP...\n' "$rdp_timeout"
+    notify_status normal 'Windows：等待远程桌面就绪' "本次最多 ${rdp_timeout} 秒；端口就绪后立即连接。已用 $((SECONDS - launch_started)) 秒。" 0
+    local deadline=$((SECONDS + rdp_timeout))
     while ((SECONDS < deadline)); do
         if timeout 2 nc -z -w 1 -- "$vmip" "$rdp_port" 2>/dev/null; then
             return 0
@@ -111,8 +136,8 @@ stop_pending_client() {
     fi
 }
 trap stop_pending_client EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'notify_status critical "Windows：启动已取消" "启动进程收到中断信号。" 0; exit 130' INT
+trap 'notify_status critical "Windows：启动已取消" "启动进程收到终止信号。" 0; exit 143' TERM
 
 rdp_args=("/v:$vmip:$rdp_port" /size:100% /cert:ignore
     "/u:$win11user" "/p:$win11pass" /d: +dynamic-resolution
@@ -139,6 +164,11 @@ for ((attempt=1; attempt<=attempts; attempt++)); do
     wait_for_rdp || fail "Windows RDP did not become ready within ${rdp_timeout}s."
     log_file=$(mktemp "$state_dir/client-XXXXXXXX.log") || fail 'Cannot create client log.'
     printf 'Connecting (%s/%s). Log: %s\n' "$attempt" "$attempts" "$log_file"
+    if [[ $desktop == unknown ]]; then
+        notify_status normal 'Windows：正在连接 RDP' "第 ${attempt}/${attempts} 次；当前桌面无法验证窗口，仅检查客户端进程。已用 $((SECONDS - launch_started)) 秒。" 0
+    else
+        notify_status normal 'Windows：正在连接 RDP' "第 ${attempt}/${attempts} 次；最多 ${window_timeout} 秒确认客户端窗口。已用 $((SECONDS - launch_started)) 秒。" 0
+    fi
     # Keep credentials out of the process command line. Close the launch lock in
     # the client and detach it from the terminal after the window is confirmed.
     nohup env "${client_env[@]}" "$client" /args-from:fd:3 3< <(printf '%s\n' "${rdp_args[@]}") \
@@ -162,8 +192,10 @@ for ((attempt=1; attempt<=attempts; attempt++)); do
         if $ready; then
             if [[ $desktop == unknown ]]; then
                 printf 'Client is running; this desktop has no window confirmation.\n'
+                notify_status normal 'Windows：客户端已启动（未验证窗口）' "当前桌面不支持窗口确认。已用 $((SECONDS - launch_started)) 秒。" 10000
             else
                 printf 'Windows client window is ready.\n'
+                notify_status normal 'Windows：连接成功' "远程桌面窗口已就绪。已用 $((SECONDS - launch_started)) 秒。" 6000
             fi
             disown "$client_pid"
             client_pid=
@@ -171,8 +203,28 @@ for ((attempt=1; attempt<=attempts; attempt++)); do
         fi
         sleep 1
     done
+    if kill -0 "$client_pid" 2>/dev/null; then
+        failure_reason="${window_timeout} 秒内窗口或快捷键控制未就绪"
+    else
+        wait "$client_pid"
+        client_status=$?
+        failure_reason="FreeRDP 在窗口就绪前退出（状态 $client_status）"
+        # Only expose known diagnostic categories, never raw client logs.
+        while IFS= read -r line; do
+            case $line in
+                *ERRCONNECT_LOGON_FAILURE*) failure_reason='Windows 身份验证失败'; break ;;
+                *ERRCONNECT_ACCOUNT_LOCKED_OUT*) failure_reason='Windows 账户已锁定'; break ;;
+                *ERRCONNECT_PASSWORD_EXPIRED*) failure_reason='Windows 密码已过期'; break ;;
+                *ERRCONNECT_CONNECT_TRANSPORT_FAILED*) failure_reason='RDP 传输连接失败'; break ;;
+                *ERRCONNECT_TLS_CONNECT_FAILED*) failure_reason='RDP TLS 握手失败'; break ;;
+            esac
+        done < "$log_file"
+    fi
     stop_pending_client
     printf 'Client exited or no window appeared within %ss. Log: %s\n' "$window_timeout" "$log_file" >&2
-    ((attempt < attempts)) && sleep 2
+    if ((attempt < attempts)); then
+        notify_status normal 'Windows：连接未就绪，准备重试' "$failure_reason；2 秒后进行下一次连接。" 0
+        sleep 2
+    fi
 done
-fail "Unable to open the Windows client after $attempts attempts."
+fail "Unable to open the Windows client after $attempts attempts. $failure_reason。日志：$log_file"
