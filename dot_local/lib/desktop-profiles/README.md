@@ -1,4 +1,34 @@
-# 九套 Linux 桌面 profile
+# 个人桌面与登录菜单
+
+## 2026-12-27 生效的配置
+
+登录器使用 greetd 和 Noctalia Greeter。`noctalia-greeter sessions` 列出实际菜单，
+`desktop-profile status` 列出个人配置，`running_compositors` 标明正在运行的合成器。
+不同合成器可以各自保留配置链接，`selected` 只表示链接指向该配置。
+
+| 登录项 | 配置 ID | 维护方式 |
+| --- | --- | --- |
+| Umbriel (nyxuri) | `umbriel` | 独立的 desktop-umbriel 和原生 Noctalia，保留私有 wlroots 库 |
+| Nyxuri · Niri | `nyxuri` | Nyxuri-personal 分支按需同步 Niri 和 Noctalia 组件，保留个人启动脚本 |
+| SekaiPop · Hyprland | `sekaipop` | 用 SekaiPop 的 personal-overlay 和个人安装器，保留 custom 及显示器设置 |
+
+GNOME 和 Plasma 使用系统登录项。Vitreus 和 Dux 已退出注册表。
+`desktop-update status all` 当前只覆盖 Nyxuri。该分支选择性同步上游，提交差距会保留。
+在审阅 Shell 启动方式、工具路径和部署差异前，避免把整个上游分支合入个人配置。
+
+## II 与 iNiR 的本机归档
+
+已移出两个配置目录及对应的 Quickshell 运行文件，源码和用户设置保留。
+`.chezmoiignore` 避免重新部署已归档的配置。恢复清单与文件校验记录在
+`~/.local/state/desktop-profiles/maintenance/20261227-*/` 下，仅保存在本机。
+软件包升级后，`95-desktop-profiles.hook` 重新隐藏这两个配置的三个入口和普通 Umbriel 入口。
+保留 `night-umbriel.desktop` 进入个人桌面。
+
+---
+
+# 历史记录 · 九套桌面的配置与迁移
+
+下文记录按当时环境执行的操作，含已归档系统的登录项和旧命令。当前可用入口与维护方式见上表。
 
 本页说明同一用户下的登录入口、配置隔离和维护边界。事实依据是已安装的
 `~/.config/desktop-profiles/profiles.json`、`~/.local/lib/desktop-profiles/desktop_profiles.py`、
