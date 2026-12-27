@@ -81,3 +81,9 @@ backups/**
 .config/kitty-nyxuri/**
 .config/desktop-profiles/nyxuri
 .config/desktop-profiles/nyxuri/**
+
+# Archived desktops keep their source for recovery only.
+.config/desktop-profiles/hyprland-ii
+.config/desktop-profiles/hyprland-ii/**
+.config/desktop-profiles/inir
+.config/desktop-profiles/inir/**
