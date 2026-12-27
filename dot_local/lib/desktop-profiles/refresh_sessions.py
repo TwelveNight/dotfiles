@@ -1,26 +1,15 @@
 #!/usr/bin/env python3
-"""Restore personal login routing after niri/Hyprland package upgrades."""
+"""Keep archived and duplicate login entries out of the greeter after upgrades."""
 import os
 from pathlib import Path
 import tempfile
 
 
-COMMANDS = {
-    'niri.desktop': '/home/night/.local/bin/desktop-profile run --wallpaper-backend skwd-wall inir',
-    'hyprland.desktop': '/home/night/.local/bin/desktop-profile run --wallpaper-backend skwd-wall hyprland-ii',
-    'hyprland-uwsm.desktop': '/home/night/.local/bin/desktop-profile run --wallpaper-backend skwd-wall hyprland-ii -- /usr/bin/uwsm start -e -D Hyprland /usr/bin/start-hyprland',
-}
-
-
-NAMES = {
-    'niri.desktop': 'iNiR · Niri',
-    'hyprland.desktop': 'II · Hyprland',
-    'hyprland-uwsm.desktop': 'II · Hyprland (UWSM)',
-}
+HIDDEN_SESSIONS = ("niri.desktop", "hyprland.desktop", "hyprland-uwsm.desktop", "umbriel.desktop")
 
 
 def refresh(directory):
-    for name, command in COMMANDS.items():
+    for name in HIDDEN_SESSIONS:
         path = directory / name
         if path.is_symlink():
             raise ValueError(f'Refusing redirected session file: {path}')
@@ -30,11 +19,9 @@ def refresh(directory):
         if any(sum(line.startswith(key + '=') for line in original.splitlines()) != 1
                for key in ('Exec', 'Name')):
             raise ValueError(f'Unexpected session entry layout: {name}')
-        # Localized names take precedence over Name in the login menu too.
-        updated = ''.join('Exec=' + command + '\n' if line.startswith('Exec=') else
-                          line.split('=', 1)[0] + '=' + NAMES[name] + '\n'
-                          if line.startswith(('Name=', 'Name[')) else line
-                          for line in original.splitlines(keepends=True))
+        lines = [line for line in original.splitlines() if not line.startswith("NoDisplay=")]
+        lines.insert(lines.index("[Desktop Entry]") + 1, "NoDisplay=true")
+        updated = "\n".join(lines) + "\n"
         if updated == original:
             continue
         fd, filename = tempfile.mkstemp(prefix='.desktop-profile-', dir=directory)

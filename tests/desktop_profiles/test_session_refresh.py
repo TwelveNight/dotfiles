@@ -9,31 +9,26 @@ import refresh_sessions
 
 
 class SessionRefreshTests(unittest.TestCase):
-    def test_package_upgrade_restores_display_names_without_changing_other_metadata(self):
-        labels = {'niri.desktop': 'iNiR · Niri',
-                  'hyprland.desktop': 'II · Hyprland',
-                  'hyprland-uwsm.desktop': 'II · Hyprland (UWSM)'}
+    def test_package_upgrade_hides_archived_sessions_and_preserves_launch_commands(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            for name, label in labels.items():
+            original = ('[Desktop Entry]\nName=Package desktop\nName[zh_CN]=桌面\n'
+                        'Exec=package-session\nDesktopNames=unchanged\nTryExec=package-session\n')
+            for name in ('niri.desktop', 'hyprland.desktop', 'hyprland-uwsm.desktop', 'umbriel.desktop'):
                 with self.subTest(name=name):
                     session = root / name
-                    original = ('[Desktop Entry]\nName=Package desktop\nName[zh_CN]=旧名称\n'
-                                'Exec=package-session\nDesktopNames=unchanged\nTryExec=package-session\nX-Test=retained\n')
-                    session.write_text(original)
+                    session.write_text(original + 'NoDisplay=false\n')
                     refresh_sessions.refresh(root)
-                    expected = (original.replace('Name=Package desktop', 'Name=' + label)
-                                .replace('Name[zh_CN]=旧名称', 'Name[zh_CN]=' + label)
-                                .replace('\nExec=package-session\n', '\nExec=' + refresh_sessions.COMMANDS[name] + '\n'))
-                    self.assertEqual(session.read_text(), expected)
+                    self.assertEqual(session.read_text(), original.replace(
+                        '[Desktop Entry]\n', '[Desktop Entry]\nNoDisplay=true\n'))
                     inode = session.stat().st_ino
                     refresh_sessions.refresh(root)
                     self.assertEqual(session.stat().st_ino, inode)
-            unrelated = root / 'plasma.desktop'
-            unrelated.write_text('[Desktop Entry]\nName=Plasma\nExec=startplasma-wayland\n')
-            before = unrelated.read_bytes()
-            refresh_sessions.refresh(root)
-            self.assertEqual(unrelated.read_bytes(), before)
+            for name in ('night-umbriel', 'nyxuri', 'sekaipop', 'plasma', 'gnome'):
+                session = root / (name + '.desktop')
+                session.write_text(original)
+                refresh_sessions.refresh(root)
+                self.assertEqual(session.read_text(), original)
 
     def test_missing_package_entries_are_not_created(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -4,8 +4,10 @@ Operation = Upgrade
 Type = Package
 Target = niri
 Target = hyprland
+Target = umbriel-git
+Target = umbriel
 
 [Action]
-Description = Restore personal desktop profile login entries
+Description = Hide archived and duplicate desktop sessions
 When = PostTransaction
 Exec = /usr/bin/python3 /usr/local/lib/desktop-profiles/refresh_sessions.py
