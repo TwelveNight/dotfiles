@@ -33,5 +33,10 @@ use = "yazi-rs/plugins:zoom"
 rev = "4dc7f1b"
 hash = "e8e279463ee99c940e6945a14cf4aa9e"
 
+[[plugin.deps]]
+use = "boydaihungst/restore"
+rev = "864dd05"
+hash = "3070b579618c4831f5d7ca4293c1c275"
+
 [flavor]
 deps = []
